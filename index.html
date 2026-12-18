@@ -1311,11 +1311,17 @@
     .container{max-width:560px;margin:0 auto;padding:0 24px 24px}
     /* masthead */
     .topbar{position:static;display:block;background:var(--bg);border:none;padding:26px 24px 0;max-width:560px;margin:0 auto}
-    .brand{display:flex;justify-content:space-between;align-items:baseline}
+    .brand{display:flex;justify-content:space-between;align-items:center}
     .brand-dot{display:none}
-    .brand-title{font-size:32px;font-weight:800;letter-spacing:-1px;margin:0;animation:none}
+    .brand-title{display:flex;align-items:center;font-size:32px;font-weight:800;letter-spacing:-1.2px;margin:0;padding:0;animation:none}
+    .brand-title::after{display:none}
+    .logo-mark{position:relative;display:inline-block;width:30px;height:30px;flex:none;border:2.5px solid var(--text);border-radius:3px;margin-right:11px}
+    .logo-mark::before{content:"";position:absolute;left:0;right:0;top:7px;border-top:2.5px solid var(--text)}
+    .logo-mark::after{content:"";position:absolute;left:5px;top:-6px;width:2.5px;height:7px;background:var(--text);box-shadow:15px 0 0 var(--text)}
+    .logo-dot{position:absolute;right:4px;bottom:4px;width:7px;height:7px;background:var(--accent)}
+    .logo-count{color:var(--accent)}
     .mast-vol{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--text-muted);font-weight:700}
-    .mast-dateline{font-size:13px;color:var(--text-muted);margin-top:4px}
+    .mast-dateline{font-size:13px;color:var(--text-muted);margin-top:5px;padding-left:43px}
     .topbar-actions{display:flex;gap:14px;justify-content:flex-end;margin-top:8px;padding-bottom:12px;border-bottom:3px solid var(--text);position:relative}
     .topbar-actions::after{content:"";position:absolute;left:0;right:0;bottom:-7px;border-bottom:1px solid var(--border)}
     .btn-pill,.btn-icon,.btn-xs{background:none;border:none;box-shadow:none;color:var(--text-muted);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 2px;cursor:pointer;border-radius:0}
@@ -1421,7 +1427,7 @@
 
   <header class="topbar">
     <div class="brand">
-      <h1 class="brand-title">Daycount</h1>
+      <h1 class="brand-title" aria-label="Daycount"><span class="logo-mark" aria-hidden="true"><span class="logo-dot"></span></span><span aria-hidden="true">Day<span class="logo-count">count</span></span></h1>
       <span class="mast-vol">Vol. 2</span>
     </div>
     <div class="mast-dateline" id="mastDateline"></div>
@@ -2419,18 +2425,60 @@
         }
         if (!m || !d) return new Date(year, 0, 1);
 
-        const dt = makeSafeLocalDate(year, m, d);
+        return applyObservedWeekendShift(makeSafeLocalDate(year, m, d), entry.observedWeekend);
+      }
 
-        if (entry.observedWeekend === "boxing") {
-          const dow = dt.getDay();
-          if (dow === 6) dt.setDate(dt.getDate() + 2);
-          else if (dow === 0) dt.setDate(dt.getDate() + 2);
-        } else if (entry.observedWeekend === "additional" || entry.observedWeekend === true) {
-          const dow = dt.getDay();
-          if (dow === 6) dt.setDate(dt.getDate() + 2);
-          else if (dow === 0) dt.setDate(dt.getDate() + 1);
+      // Weekend observance shift for fixed-date holidays. "boxing" moves
+      // Sat/Sun to Mon/Tue; "additional"/true moves Sat/Sun to Monday.
+      function applyObservedWeekendShift(dt, mode) {
+        const out = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+        const dow = out.getDay();
+        if (mode === "boxing") {
+          if (dow === 6 || dow === 0) out.setDate(out.getDate() + 2);
+        } else if (mode === "additional" || mode === true) {
+          if (dow === 6) out.setDate(out.getDate() + 2);
+          else if (dow === 0) out.setDate(out.getDate() + 1);
         }
-        return dt;
+        return out;
+      }
+
+      const VIC_HOLIDAY_IDS = new Set(VIC_HOLIDAYS.map((h) => h.id));
+
+      function isPublicHolidayEntry(entry) {
+        return Boolean(entry) && (
+          VIC_HOLIDAY_IDS.has(entry.id) ||
+          /public holiday/i.test(entry.notes || "")
+        );
+      }
+
+      // If a fixed-date holiday's occurrence was shifted off its actual
+      // calendar date for weekend observance, return both dates; else null.
+      function getShiftedHolidayInfo(entry, occurrenceDate) {
+        if (!entry || !occurrenceDate || !entry.observedWeekend) return null;
+        if (entry.ruleType && entry.ruleType !== "fixed") return null;
+        let m = Number(entry.month);
+        let d = Number(entry.day);
+        if (entry.date) {
+          const rawMatch = String(entry.date).match(/^(\d{4})-(\d{2})-(\d{2})/);
+          if (rawMatch) {
+            m = Number(rawMatch[2]);
+            d = Number(rawMatch[3]);
+          }
+        }
+        if (!m || !d) return null;
+        const occ = startOfDay(occurrenceDate);
+        for (const yr of [occ.getFullYear(), occ.getFullYear() - 1]) {
+          const actual = makeSafeLocalDate(yr, m, d);
+          const observed = applyObservedWeekendShift(actual, entry.observedWeekend);
+          if (observed.getTime() === occ.getTime() && actual.getTime() !== observed.getTime()) {
+            return { actualDate: actual, observedDate: occ };
+          }
+        }
+        return null;
+      }
+
+      function formatDayMonthLong(d) {
+        return d.toLocaleDateString("en-AU", { day: "numeric", month: "long" });
       }
 
       function computeDogYears(exactCalendarYears) {
@@ -2752,7 +2800,12 @@
 
           const nd = nextUp.metrics.nextDate;
           const weekday = nd.toLocaleDateString("en-AU", { weekday: "long" });
-          const sentence = isToday
+          const shifted = getShiftedHolidayInfo(nextUp.entry, nd);
+          const sentence = shifted
+            ? (isToday
+              ? `${escapeHtml(nextUp.entry.name)} was ${shifted.actualDate.toLocaleDateString("en-AU", { weekday: "long" })} ${formatDayMonthLong(shifted.actualDate)}; today, ${weekday} ${formatShortDate(nd)}, is the public holiday.`
+              : `${escapeHtml(nextUp.entry.name)} is ${shifted.actualDate.toLocaleDateString("en-AU", { weekday: "long" })} ${formatDayMonthLong(shifted.actualDate)}; the public holiday is ${weekday} ${formatShortDate(nd)} ${nd.getFullYear()}.`)
+            : isToday
             ? `${escapeHtml(nextUp.entry.name)} is today, ${weekday} ${formatShortDate(nd)}.${nextUp.metrics.turningAge !== null ? ` Turning ${nextUp.metrics.turningAge}.` : ""}`
             : `${escapeHtml(nextUp.entry.name)} falls on ${weekday}, ${formatShortDate(nd)} ${nd.getFullYear()}.${nextUp.metrics.turningAge !== null ? ` Turning ${nextUp.metrics.turningAge}.` : ""}`;
           const nowD = new Date();
@@ -2857,10 +2910,7 @@
             const leapTag = metrics.isLeapDayBaby && !isLeapYear(metrics.nextDate.getFullYear())
               ? " · Observed Feb 28"
               : "";
-            const catLabel = entry.category === "person" ? "Birthday" : entry.category === "pet" ? "Pet" : "Special";
-            const subLine = metrics.birthDate
-              ? `Born ${formatShortDate(metrics.birthDate)} ${metrics.birthDate.getFullYear()} · ${metrics.currentAgeText}${leapTag}`
-              : entry.notes || formatFullDate(metrics.nextDate);
+            const catLabel = entry.category === "person" ? "Birthday" : entry.category === "pet" ? "Pet" : "";
             const turnText = metrics.turningAge !== null
               ? (metrics.daysUntil === 0 ? ` · turned ${metrics.turningAge}` : ` · turning ${metrics.turningAge}`)
               : "";
@@ -2868,6 +2918,24 @@
             const exactText = isPersonOrPet && metrics.totalDaysAlive !== null
               ? `${metrics.exactAgeBreakdown} · ${metrics.totalDaysAlive.toLocaleString("en-AU")} days`
               : "";
+            const shifted = getShiftedHolidayInfo(entry, metrics.nextDate);
+            const displayName = shifted
+              ? `${entry.name} · ${formatDayMonthLong(shifted.actualDate)}`
+              : entry.name;
+            let subLines;
+            if (isPersonOrPet) {
+              // Full age span only — no born date / short age duplication.
+              const detailLine = exactText
+                ? exactText + leapTag
+                : metrics.birthDate
+                  ? metrics.currentAgeText + leapTag
+                  : entry.notes || formatFullDate(metrics.nextDate);
+              subLines = [catLabel + turnText + dogText, detailLine];
+            } else if (isPublicHolidayEntry(entry)) {
+              subLines = [`Public holiday · ${formatFullDate(metrics.nextDate)}`];
+            } else {
+              subLines = [formatFullDate(metrics.nextDate)];
+            }
             let groupHtml = "";
             if (state.sortBy === "soonest") {
               const g = metrics.daysUntil <= 7 ? "This week" : metrics.daysUntil <= 31 ? "This month" : "Later";
@@ -2880,9 +2948,8 @@
                   <span>${metrics.nextDate.toLocaleDateString("en-AU", { weekday: "short" })}</span>
                 </div>
                 <div class="entry-body">
-                  <div class="entry-title">${escapeHtml(entry.name)}</div>
-                  <div class="entry-sub">${escapeHtml(catLabel + turnText + dogText)}</div>
-                  <div class="entry-sub entry-sub2">${escapeHtml(subLine)}${exactText ? " · " + escapeHtml(exactText) : ""}</div>
+                  <div class="entry-title">${escapeHtml(displayName)}</div>
+                  ${subLines.filter(Boolean).map((line, i) => `<div class="entry-sub${i > 0 ? " entry-sub2" : ""}">${escapeHtml(line)}</div>`).join("")}
                 </div>
                 <div class="entry-right">
                   <div class="entry-days">${metrics.daysUntil === 0 ? "Today" : metrics.daysUntil}</div>
