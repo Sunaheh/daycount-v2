@@ -1,0 +1,36 @@
+{
+  "background_color": "#faf7f0",
+  "categories": [
+    "utilities",
+    "productivity"
+  ],
+  "description": "Birthdays, pets, special dates, VIC public holidays and school terms \u2014 with countdowns, a calendar and age checks.",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "icons/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "icons/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "icons/icon-maskable-512.png",
+      "type": "image/png"
+    }
+  ],
+  "id": "./",
+  "name": "Daycount 2.0",
+  "orientation": "portrait",
+  "scope": "./",
+  "short_name": "Daycount",
+  "start_url": "./?source=pwa",
+  "theme_color": "#17140f"
+}
