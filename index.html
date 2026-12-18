@@ -1318,10 +1318,24 @@
     .logo-mark{position:relative;display:inline-block;width:30px;height:30px;flex:none;border:2.5px solid var(--text);border-radius:3px;margin-right:11px}
     .logo-mark::before{content:"";position:absolute;left:0;right:0;top:7px;border-top:2.5px solid var(--text)}
     .logo-mark::after{content:"";position:absolute;left:5px;top:-6px;width:2.5px;height:7px;background:var(--text);box-shadow:15px 0 0 var(--text)}
-    .logo-dot{position:absolute;right:4px;bottom:4px;width:7px;height:7px;background:var(--accent)}
+    .logo-glyph{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+    .logo-square{fill:var(--accent);transform-box:fill-box;transform-origin:center;animation:logoSquare 4.8s ease-in-out infinite!important}
+    .logo-tick{fill:none;stroke:var(--accent);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:21;stroke-dashoffset:21;opacity:0;animation:logoTick 4.8s ease-in-out infinite!important}
+    @keyframes logoSquare{
+      0%,20%{opacity:1;transform:scale(1) rotate(0deg)}
+      32%,82%{opacity:0;transform:scale(.2) rotate(45deg)}
+      94%,100%{opacity:1;transform:scale(1) rotate(0deg)}
+    }
+    @keyframes logoTick{
+      0%,26%{opacity:0;stroke-dashoffset:21}
+      34%{opacity:1}
+      52%,78%{opacity:1;stroke-dashoffset:0}
+      88%,100%{opacity:0;stroke-dashoffset:0}
+    }
     .logo-count{color:var(--accent)}
     .mast-vol{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--text-muted);font-weight:700}
-    .mast-dateline{font-size:13px;color:var(--text-muted);margin-top:5px;padding-left:43px}
+    .mast-dateline{font-size:15.5px;font-weight:700;letter-spacing:-.1px;color:var(--text);margin-top:7px;padding-left:43px}
+    .mast-dateline-dot{color:var(--accent);font-weight:800;padding:0 2px}
     .topbar-actions{display:flex;gap:14px;justify-content:flex-end;margin-top:8px;padding-bottom:12px;border-bottom:3px solid var(--text);position:relative}
     .topbar-actions::after{content:"";position:absolute;left:0;right:0;bottom:-7px;border-bottom:1px solid var(--border)}
     .btn-pill,.btn-icon,.btn-xs{background:none;border:none;box-shadow:none;color:var(--text-muted);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 2px;cursor:pointer;border-radius:0}
@@ -1419,7 +1433,11 @@
     .btn-danger{color:#c92a2a;border-color:rgba(201,42,42,.4)}
     .swatch{border-radius:4px}
     .toast{background:var(--text);color:var(--bg);border-radius:4px;box-shadow:none}
-    @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+    @media (prefers-reduced-motion: reduce){
+      *{transition:none!important}
+      .logo-square{animation:none!important;opacity:0}
+      .logo-tick{animation:none!important;opacity:1;stroke-dashoffset:0}
+    }
   </style>
 </head>
 <body>
@@ -1427,7 +1445,7 @@
 
   <header class="topbar">
     <div class="brand">
-      <h1 class="brand-title" aria-label="Daycount"><span class="logo-mark" aria-hidden="true"><span class="logo-dot"></span></span><span aria-hidden="true">Day<span class="logo-count">count</span></span></h1>
+      <h1 class="brand-title" aria-label="Daycount"><span class="logo-mark" aria-hidden="true"><svg class="logo-glyph" viewBox="0 0 30 30" focusable="false"><rect class="logo-square" x="18" y="18" width="7" height="7"></rect><polyline class="logo-tick" points="7,19.5 12.5,24.5 23,12.5"></polyline></svg></span><span aria-hidden="true">Day<span class="logo-count">count</span></span></h1>
       <span class="mast-vol">Vol. 2</span>
     </div>
     <div class="mast-dateline" id="mastDateline"></div>
@@ -2541,9 +2559,38 @@
           }
         }
 
+        // Display layer for shifted weekend holidays: nextDate/daysUntil stay
+        // on the observed public holiday (alerts, dismissals and notification
+        // keys are unchanged), while displayDate/displayDaysUntil count to the
+        // actual calendar day. Between the actual day and the observed day,
+        // the countdown rolls over to the public holiday itself.
+        const shiftedHoliday = getShiftedHolidayInfo(entry, nextDate);
+        let displayDate = nextDate;
+        let displayDaysUntil = daysUntil;
+        let shiftedPhase = null;
+        if (shiftedHoliday) {
+          displayDate = shiftedHoliday.actualDate;
+          const rawDisplayDays = Math.round((displayDate - today) / msPerDay);
+          if (rawDisplayDays > 0) {
+            displayDaysUntil = rawDisplayDays;
+            shiftedPhase = "before";
+          } else if (rawDisplayDays === 0) {
+            displayDaysUntil = 0;
+            shiftedPhase = "actualToday";
+          } else {
+            displayDaysUntil = daysUntil;
+            shiftedPhase = daysUntil === 0 ? "observedToday" : "between";
+          }
+        }
+
         return {
           nextDate,
           daysUntil,
+          displayDate,
+          displayDaysUntil,
+          sortDaysUntil: displayDaysUntil,
+          shiftedHoliday,
+          shiftedPhase,
           progressPct,
           turningAge,
           currentAgeText,
@@ -2784,27 +2831,33 @@
 
       function renderDirectory() {
         const enriched = getEnrichedEntries();
-        const sortedSoonest = [...enriched].sort((a, b) => a.metrics.daysUntil - b.metrics.daysUntil);
+        const sortedSoonest = [...enriched].sort((a, b) => a.metrics.sortDaysUntil - b.metrics.sortDaysUntil);
 
         const heroEl = document.getElementById("heroCard");
         const nextUp = sortedSoonest[0];
 
         if (nextUp) {
-          const isToday = nextUp.metrics.daysUntil === 0;
+          const isToday = nextUp.metrics.displayDaysUntil === 0;
           const isBirthdayToday = isToday && (nextUp.entry.category === "person" || nextUp.entry.category === "pet");
-          const countNum = isToday ? (isBirthdayToday ? "Birthday today!" : "Today") : String(nextUp.metrics.daysUntil);
-          const countUnit = isToday ? (isBirthdayToday ? "Celebrate" : "") : (nextUp.metrics.daysUntil === 1 ? "Day Left" : "Days Left");
+          const countNum = isToday ? (isBirthdayToday ? "Birthday today!" : "Today") : String(nextUp.metrics.displayDaysUntil);
+          const countUnit = isToday ? (isBirthdayToday ? "Celebrate" : "") : (nextUp.metrics.displayDaysUntil === 1 ? "Day Left" : "Days Left");
           const turnBadge = nextUp.metrics.turningAge !== null
             ? `<span class="hero-milestone-pill">Turns ${nextUp.metrics.turningAge}</span>`
             : "";
 
-          const nd = nextUp.metrics.nextDate;
+          const nd = nextUp.metrics.displayDate;
           const weekday = nd.toLocaleDateString("en-AU", { weekday: "long" });
-          const shifted = getShiftedHolidayInfo(nextUp.entry, nd);
+          const shifted = nextUp.metrics.shiftedHoliday;
+          const observed = shifted ? shifted.observedDate : null;
+          const observedWeekday = observed ? observed.toLocaleDateString("en-AU", { weekday: "long" }) : "";
           const sentence = shifted
-            ? (isToday
-              ? `${escapeHtml(nextUp.entry.name)} was ${shifted.actualDate.toLocaleDateString("en-AU", { weekday: "long" })} ${formatDayMonthLong(shifted.actualDate)}; today, ${weekday} ${formatShortDate(nd)}, is the public holiday.`
-              : `${escapeHtml(nextUp.entry.name)} is ${shifted.actualDate.toLocaleDateString("en-AU", { weekday: "long" })} ${formatDayMonthLong(shifted.actualDate)}; the public holiday is ${weekday} ${formatShortDate(nd)} ${nd.getFullYear()}.`)
+            ? (nextUp.metrics.shiftedPhase === "observedToday"
+              ? `${escapeHtml(nextUp.entry.name)} was ${weekday} ${formatDayMonthLong(nd)}; today, ${observedWeekday} ${formatShortDate(observed)}, is the public holiday.`
+              : nextUp.metrics.shiftedPhase === "between"
+              ? `${escapeHtml(nextUp.entry.name)} was ${weekday} ${formatDayMonthLong(nd)}; the public holiday is ${observedWeekday} ${formatShortDate(observed)} ${observed.getFullYear()}.`
+              : nextUp.metrics.shiftedPhase === "actualToday"
+              ? `${escapeHtml(nextUp.entry.name)} is today, ${weekday} ${formatDayMonthLong(nd)}; the public holiday is ${observedWeekday} ${formatShortDate(observed)} ${observed.getFullYear()}.`
+              : `${escapeHtml(nextUp.entry.name)} is ${weekday} ${formatDayMonthLong(nd)}; the public holiday is ${observedWeekday} ${formatShortDate(observed)} ${observed.getFullYear()}.`)
             : isToday
             ? `${escapeHtml(nextUp.entry.name)} is today, ${weekday} ${formatShortDate(nd)}.${nextUp.metrics.turningAge !== null ? ` Turning ${nextUp.metrics.turningAge}.` : ""}`
             : `${escapeHtml(nextUp.entry.name)} falls on ${weekday}, ${formatShortDate(nd)} ${nd.getFullYear()}.${nextUp.metrics.turningAge !== null ? ` Turning ${nextUp.metrics.turningAge}.` : ""}`;
@@ -2818,8 +2871,8 @@
               <div class="hero-kicker">${isBirthdayToday ? "Happy birthday" : "Next up"}</div>
               <h2 class="hero-name">${escapeHtml(nextUp.entry.name)}</h2>
               <div class="hero-count-row">
-                <span class="hero-countdown-num ${isToday ? "is-today" : ""}">${isToday ? "Today" : nextUp.metrics.daysUntil}</span>
-                ${isToday ? "" : `<span class="hero-countdown-unit">${nextUp.metrics.daysUntil === 1 ? "day to go" : "days to go"}</span>`}
+                <span class="hero-countdown-num ${isToday ? "is-today" : ""}">${isToday ? "Today" : nextUp.metrics.displayDaysUntil}</span>
+                ${isToday ? "" : `<span class="hero-countdown-unit">${nextUp.metrics.displayDaysUntil === 1 ? "day to go" : "days to go"}</span>`}
               </div>
               <p class="hero-sentence">${sentence}</p>
               <div class="hero-progress" aria-hidden="true"><div class="hero-progress-bar" style="width:${yearPct}%"></div></div>
@@ -2833,7 +2886,7 @@
         const leadDays = Number(state.settings.alertLeadDays ?? 7);
         const todayIso = toIsoDate(new Date());
         const activeAlerts = sortedSoonest.filter((x) => {
-          if (x.metrics.daysUntil > leadDays) return false;
+          if (x.metrics.sortDaysUntil > leadDays) return false;
           const dismissKey = `${x.entry.id}_${toIsoDate(x.metrics.nextDate)}`;
           return !state.settings.dismissedAlerts[dismissKey];
         });
@@ -2852,12 +2905,15 @@
             ? ""
             : activeAlerts
                 .map((x) => {
-                  const whenText = x.metrics.daysUntil === 0 ? "Today" : `In ${formatDaysLabel(x.metrics.daysUntil)}`;
+                  const whenText = x.metrics.displayDaysUntil === 0 ? "Today" : `In ${formatDaysLabel(x.metrics.displayDaysUntil)}`;
+                  const alertDateText = x.metrics.shiftedHoliday
+                    ? `${formatFullDate(x.metrics.displayDate)} · Public holiday ${formatFullDate(x.metrics.nextDate)}`
+                    : formatFullDate(x.metrics.nextDate);
                   return `
                     <div class="alert-item">
                       <div class="alert-item-info">
                         <div class="alert-item-name">${escapeHtml(x.entry.name)} · <span>${whenText}</span></div>
-                        <div class="alert-item-date">${formatFullDate(x.metrics.nextDate)}</div>
+                        <div class="alert-item-date">${alertDateText}</div>
                       </div>
                       <button type="button" class="btn-xs" data-dismiss-id="${escapeHtml(x.entry.id)}" data-dismiss-date="${toIsoDate(x.metrics.nextDate)}">Dismiss</button>
                     </div>
@@ -2893,7 +2949,7 @@
         } else if (state.sortBy === "age") {
           filtered.sort((a, b) => (b.metrics.turningAge ?? -Infinity) - (a.metrics.turningAge ?? -Infinity));
         } else {
-          filtered.sort((a, b) => a.metrics.daysUntil - b.metrics.daysUntil);
+          filtered.sort((a, b) => a.metrics.sortDaysUntil - b.metrics.sortDaysUntil);
         }
 
         const listEl = document.getElementById("directoryList");
@@ -2918,10 +2974,8 @@
             const exactText = isPersonOrPet && metrics.totalDaysAlive !== null
               ? `${metrics.exactAgeBreakdown} · ${metrics.totalDaysAlive.toLocaleString("en-AU")} days`
               : "";
-            const shifted = getShiftedHolidayInfo(entry, metrics.nextDate);
-            const displayName = shifted
-              ? `${entry.name} · ${formatDayMonthLong(shifted.actualDate)}`
-              : entry.name;
+            const shifted = metrics.shiftedHoliday;
+            const displayName = entry.name;
             let subLines;
             if (isPersonOrPet) {
               // Full age span only — no born date / short age duplication.
@@ -2932,28 +2986,28 @@
                   : entry.notes || formatFullDate(metrics.nextDate);
               subLines = [catLabel + turnText + dogText, detailLine];
             } else if (isPublicHolidayEntry(entry)) {
-              subLines = [`Public holiday · ${formatFullDate(metrics.nextDate)}`];
+              subLines = [`Public holiday · ${formatFullDate(shifted ? shifted.observedDate : metrics.nextDate)}`];
             } else {
               subLines = [formatFullDate(metrics.nextDate)];
             }
             let groupHtml = "";
             if (state.sortBy === "soonest") {
-              const g = metrics.daysUntil <= 7 ? "This week" : metrics.daysUntil <= 31 ? "This month" : "Later";
+              const g = metrics.sortDaysUntil <= 7 ? "This week" : metrics.sortDaysUntil <= 31 ? "This month" : "Later";
               if (g !== lastGroup) { lastGroup = g; groupHtml = `<h2 class="group-heading">${g}</h2>`; }
             }
             return groupHtml + `
               <div class="entry-card ${isBirthdayToday ? "is-birthday-today" : ""}" data-edit-id="${escapeHtml(entry.id)}" role="button" tabindex="0" aria-label="Edit ${escapeHtml(entry.name)}">
                 <div class="entry-datecol">
-                  <b>${metrics.nextDate.getDate()}</b>
-                  <span>${metrics.nextDate.toLocaleDateString("en-AU", { weekday: "short" })}</span>
+                  <b>${metrics.displayDate.getDate()}</b>
+                  <span>${metrics.displayDate.toLocaleDateString("en-AU", { weekday: "short" })}</span>
                 </div>
                 <div class="entry-body">
                   <div class="entry-title">${escapeHtml(displayName)}</div>
                   ${subLines.filter(Boolean).map((line, i) => `<div class="entry-sub${i > 0 ? " entry-sub2" : ""}">${escapeHtml(line)}</div>`).join("")}
                 </div>
                 <div class="entry-right">
-                  <div class="entry-days">${metrics.daysUntil === 0 ? "Today" : metrics.daysUntil}</div>
-                  <div class="entry-meta-right">${metrics.daysUntil === 0 ? "" : metrics.daysUntil === 1 ? "day" : "days"}</div>
+                  <div class="entry-days">${metrics.displayDaysUntil === 0 ? "Today" : metrics.displayDaysUntil}</div>
+                  <div class="entry-meta-right">${metrics.displayDaysUntil === 0 ? "" : metrics.displayDaysUntil === 1 ? "day" : "days"}</div>
                 </div>
               </div>
             `;
@@ -2982,6 +3036,12 @@
             const iso = toIsoDate(occ);
             if (!dateMap[iso]) dateMap[iso] = [];
             dateMap[iso].push(entry);
+            const shifted = getShiftedHolidayInfo(entry, occ);
+            if (shifted) {
+              const actualIso = toIsoDate(shifted.actualDate);
+              if (!dateMap[actualIso]) dateMap[actualIso] = [];
+              if (!dateMap[actualIso].includes(entry)) dateMap[actualIso].push(entry);
+            }
           });
         });
 
@@ -3043,8 +3103,8 @@
         const leadDays = Number(state.settings.alertLeadDays ?? 7);
         document.getElementById("alertWindowLabel").textContent = String(leadDays);
         const upcoming = getEnrichedEntries()
-          .filter((x) => x.metrics.daysUntil <= Math.max(leadDays, 30))
-          .sort((a, b) => a.metrics.daysUntil - b.metrics.daysUntil);
+          .filter((x) => x.metrics.sortDaysUntil <= Math.max(leadDays, 30))
+          .sort((a, b) => a.metrics.sortDaysUntil - b.metrics.sortDaysUntil);
 
         const list = document.getElementById("alertsList");
         if (upcoming.length === 0) {
@@ -3054,15 +3114,18 @@
 
         list.innerHTML = upcoming
           .map(({ entry, metrics }) => {
-            const withinWindow = metrics.daysUntil <= leadDays;
+            const withinWindow = metrics.sortDaysUntil <= leadDays;
+            const alertDateText = metrics.shiftedHoliday
+              ? `${formatFullDate(metrics.displayDate)} · Public holiday ${formatFullDate(metrics.nextDate)}`
+              : formatFullDate(metrics.nextDate);
             return `
               <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);gap:10px;">
                 <div style="min-width:0;">
                   <div style="font-weight:700;font-size:14px;">${escapeHtml(entry.name)}</div>
-                  <div style="font-size:12px;color:var(--text-muted);">${formatFullDate(metrics.nextDate)}</div>
+                  <div style="font-size:12px;color:var(--text-muted);">${alertDateText}</div>
                 </div>
                 <div style="font-weight:800;font-size:13px;color:${withinWindow ? "var(--accent)" : "var(--text-muted)"};white-space:nowrap;">
-                  ${formatDaysLabel(metrics.daysUntil)}
+                  ${formatDaysLabel(metrics.displayDaysUntil)}
                 </div>
               </div>
             `;
@@ -3452,7 +3515,7 @@
 
       function renderAll() {
         const dl = document.getElementById("mastDateline");
-        if (dl) dl.textContent = new Date().toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + " · Melbourne";
+        if (dl) dl.innerHTML = escapeHtml(new Date().toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric" })) + '<span class="mast-dateline-dot" aria-hidden="true">•</span>Melbourne';
         applyThemeAndAccent();
         renderDirectory();
         renderAlertsView();
@@ -3545,7 +3608,12 @@
         document.getElementById("dayModalTitle").textContent = formatFullDate(d);
         const yr = d.getFullYear();
 
-        const matches = getVisibleEntries().filter((e) => toIsoDate(resolveOccurrenceForYear(e, yr)) === iso);
+        const matches = getVisibleEntries().filter((e) => {
+          const occ = resolveOccurrenceForYear(e, yr);
+          if (toIsoDate(occ) === iso) return true;
+          const shifted = getShiftedHolidayInfo(e, occ);
+          return Boolean(shifted) && toIsoDate(shifted.actualDate) === iso;
+        });
         const listEl = document.getElementById("dayModalList");
 
         if (matches.length === 0) {
@@ -3554,7 +3622,13 @@
           listEl.innerHTML = matches
             .map((e) => {
               const m = computeEntryMetrics(e, d);
-              const sub = m.turningAge !== null ? `Turns ${m.turningAge}` : e.notes || e.category;
+              const occ = resolveOccurrenceForYear(e, yr);
+              const shifted = getShiftedHolidayInfo(e, occ);
+              const sub = shifted
+                ? (toIsoDate(shifted.actualDate) === iso
+                  ? `Public holiday · ${formatFullDate(shifted.observedDate)}`
+                  : `Actual day · ${formatFullDate(shifted.actualDate)}`)
+                : m.turningAge !== null ? `Turns ${m.turningAge}` : e.notes || e.category;
               return `
                 <div style="display:flex;align-items:center;justify-content:space-between;padding:10px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;">
                   <div>
