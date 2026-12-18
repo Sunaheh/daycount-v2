@@ -3,7 +3,7 @@
    (service workers cannot read localStorage). This worker fires anything due
    when it wakes: periodic background sync, background sync, a message from
    the page, or a push message if a push server is added later. */
-const CACHE_VERSION = "daycount-v2-v4";
+const CACHE_VERSION = "daycount-v2-v5";
 const APP_SHELL = [
   "./",
   "./index.html",

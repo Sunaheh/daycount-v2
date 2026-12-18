@@ -1317,18 +1317,13 @@
     .brand-title::after{display:none}
     .logo-mark{position:relative;display:inline-block;width:30px;height:30px;flex:none;margin-right:10px}
     .logo-glyph{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-    .logo-dot{fill:var(--accent);transform-box:fill-box;transform-origin:center;animation:logoDot 4.8s ease-in-out infinite!important}
-    .logo-tick{fill:none;stroke:var(--accent);stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30;stroke-dashoffset:30;opacity:0;animation:logoTick 4.8s ease-in-out infinite!important}
-    @keyframes logoDot{
-      0%,20%{opacity:1;transform:scale(1)}
-      30%,82%{opacity:0;transform:scale(.15)}
-      94%,100%{opacity:1;transform:scale(1)}
-    }
-    @keyframes logoTick{
-      0%,24%{opacity:0;stroke-dashoffset:30}
-      32%{opacity:1}
-      52%,78%{opacity:1;stroke-dashoffset:0}
-      88%,100%{opacity:0;stroke-dashoffset:0}
+    .logo-frame{fill:none;stroke:var(--text);stroke-width:2.2}
+    .logo-rule{stroke:var(--text);stroke-width:2.2}
+    .logo-binder{stroke:var(--text);stroke-width:2.4;stroke-linecap:round}
+    .logo-dot{fill:var(--accent);transform-box:fill-box;transform-origin:center;animation:logoBlink 1.6s ease-in-out infinite!important}
+    @keyframes logoBlink{
+      0%,100%{opacity:1;transform:scale(1)}
+      50%{opacity:.2;transform:scale(.82)}
     }
     .logo-count{color:var(--accent)}
     .mast-vol{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--text-muted);font-weight:700}
@@ -1441,8 +1436,7 @@
     .toast{background:var(--text);color:var(--bg);border-radius:4px;box-shadow:none}
     @media (prefers-reduced-motion: reduce){
       *{transition:none!important}
-      .logo-dot{animation:none!important;opacity:0}
-      .logo-tick{animation:none!important;opacity:1;stroke-dashoffset:0}
+      .logo-dot{animation:none!important;opacity:1;transform:none}
     }
   </style>
 </head>
@@ -1451,7 +1445,7 @@
 
   <header class="topbar">
     <div class="brand">
-      <h1 class="brand-title" aria-label="Daycount"><span class="logo-mark" aria-hidden="true"><svg class="logo-glyph" viewBox="0 0 30 30" focusable="false"><circle class="logo-dot" cx="15" cy="15" r="7.5"></circle><polyline class="logo-tick" points="4,16.5 11.5,23.5 26,7.5"></polyline></svg></span><span aria-hidden="true">Day<span class="logo-count">count</span></span></h1>
+      <h1 class="brand-title" aria-label="Daycount"><span class="logo-mark" aria-hidden="true"><svg class="logo-glyph" viewBox="0 0 30 30" focusable="false"><rect class="logo-frame" x="2.5" y="5" width="25" height="23"></rect><line class="logo-rule" x1="2.5" y1="12" x2="27.5" y2="12"></line><line class="logo-binder" x1="9" y1="1.8" x2="9" y2="8"></line><line class="logo-binder" x1="21" y1="1.8" x2="21" y2="8"></line><circle class="logo-dot" cx="15" cy="20" r="3.8"></circle></svg></span><span aria-hidden="true">Day<span class="logo-count">count</span></span></h1>
       <span class="mast-vol">Vol. 2</span>
     </div>
     <div class="mast-dateline" id="mastDateline"></div>
