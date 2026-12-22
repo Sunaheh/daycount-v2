@@ -1943,11 +1943,11 @@
       const VIC_HOLIDAY_EXACT_OVERRIDES = {
         "vic_afl": {
           2025: "2025-09-26",
-          2026: "2026-09-25",
-          2027: "2027-09-24",
-          2028: "2028-09-29",
-          2029: "2029-09-28",
-          2030: "2030-09-27"
+          2026: "2026-09-25"
+          // 2027 onwards: vic.gov.au lists this as subject to the AFL
+          // schedule, typically the last Friday in September, so the
+          // nth-weekday rule below supplies that Friday without
+          // presenting an unconfirmed date as exact.
         }
       };
 
@@ -1961,9 +1961,9 @@
         { id: "vic_emon", name: "Easter Monday", category: "special", ruleType: "easter_offset", offset: 1, notes: "VIC Public Holiday · Monday after Easter Sunday" },
         { id: "vic_anzac", name: "ANZAC Day", category: "special", ruleType: "fixed", month: 4, day: 25, observedWeekend: false, notes: "VIC Public Holiday · 25 April (never substituted in VIC)" },
         { id: "vic_kings", name: "King's Birthday", category: "special", ruleType: "nth_weekday", nth: 2, weekday: 1, month: 6, notes: "VIC Public Holiday · 2nd Monday in June" },
-        { id: "vic_afl", name: "Friday before the AFL Grand Final", category: "special", ruleType: "nth_weekday", nth: -1, weekday: 5, month: 9, notes: "VIC Public Holiday · Friday before AFL Grand Final" },
+        { id: "vic_afl", name: "Friday before the AFL Grand Final", category: "special", ruleType: "nth_weekday", nth: -1, weekday: 5, month: 9, notes: "VIC Public Holiday · Friday before AFL Grand Final (2027 date subject to AFL schedule; typically last Friday in September)" },
         { id: "vic_cup", name: "Melbourne Cup Day", category: "special", ruleType: "nth_weekday", nth: 1, weekday: 2, month: 11, notes: "VIC Public Holiday · 1st Tuesday in November" },
-        { id: "vic_xmas", name: "Christmas Day", category: "special", ruleType: "fixed", month: 12, day: 25, observedWeekend: "additional", notes: "VIC Public Holiday · 25 December (plus additional Monday if weekend)" },
+        { id: "vic_xmas", name: "Christmas Day", category: "special", ruleType: "fixed", month: 12, day: 25, observedWeekend: "additional", notes: "VIC Public Holiday · 25 December (plus additional holiday if weekend)" },
         { id: "vic_boxing", name: "Boxing Day", category: "special", ruleType: "fixed", month: 12, day: 26, observedWeekend: "boxing", notes: "VIC Public Holiday · 26 December (plus substitute Mon/Tue if weekend)" }
       ];
 
