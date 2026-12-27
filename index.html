@@ -2330,6 +2330,17 @@
         });
       }
 
+      function formatFullDateLong(d) {
+        // "Monday, 28 December 2026" — comma after the weekday, long month.
+        const weekday = d.toLocaleDateString("en-AU", { weekday: "long" });
+        const rest = d.toLocaleDateString("en-AU", {
+          day: "numeric",
+          month: "long",
+          year: "numeric"
+        });
+        return `${weekday}, ${rest}`;
+      }
+
       function formatShortDate(d) {
         return d.toLocaleDateString("en-AU", {
           day: "numeric",
@@ -2607,6 +2618,102 @@
         };
       }
 
+      // ---- Split rows for weekend-shifted fixed holidays ----
+      // A shifted holiday (e.g. Boxing Day Sat 26 Dec, public holiday Mon
+      // 28 Dec) is shown as two separate rows: the actual day under its own
+      // name/date, and "<Name> public holiday" on the observed date. Each
+      // row sorts, groups and counts down to its own date; a row whose date
+      // has passed drops out. The stored entry, backup format, dismissal
+      // keys and notification schedule are untouched — this is display only,
+      // and both rows keep the original entry id so tapping either edits it.
+      function publicHolidayRowName(name) {
+        return /public holiday$/i.test(name) ? name : `${name} public holiday`;
+      }
+
+      function expandEnrichedEntries(baseEnriched, refDate) {
+        const today = startOfDay(refDate || new Date());
+        const msPerDay = 86400000;
+        const out = [];
+        baseEnriched.forEach((item) => {
+          const entry = item.entry;
+          const metrics = item.metrics;
+          const shifted = metrics.shiftedHoliday;
+          if (!shifted) {
+            out.push({ entry, baseEntry: entry, rowKind: null, isSplitRow: false, metrics });
+            return;
+          }
+          const actualDays = Math.round((shifted.actualDate - today) / msPerDay);
+          const observedDays = Math.round((shifted.observedDate - today) / msPerDay);
+          if (actualDays >= 0) {
+            out.push({
+              entry: { ...entry },
+              baseEntry: entry,
+              rowKind: "actual",
+              isSplitRow: true,
+              metrics: {
+                ...metrics,
+                displayDate: shifted.actualDate,
+                displayDaysUntil: actualDays,
+                sortDaysUntil: actualDays,
+                rowKind: "actual"
+              }
+            });
+          }
+          out.push({
+            entry: { ...entry, name: publicHolidayRowName(entry.name) },
+            baseEntry: entry,
+            rowKind: "publicHoliday",
+            isSplitRow: true,
+            metrics: {
+              ...metrics,
+              displayDate: shifted.observedDate,
+              displayDaysUntil: observedDays,
+              sortDaysUntil: observedDays,
+              rowKind: "publicHoliday"
+            }
+          });
+        });
+        return out;
+      }
+
+      // Sub-lines for a directory/widget row. Split holiday rows name their
+      // own date plainly so it is obvious which row is which.
+      function getEntryRowSubLines(item) {
+        const entry = item.entry;
+        const metrics = item.metrics;
+        const shifted = metrics.shiftedHoliday;
+        if (item.rowKind === "actual" && shifted) {
+          return [formatFullDateLong(shifted.actualDate)];
+        }
+        if (item.rowKind === "publicHoliday" && shifted) {
+          return [`Public holiday \u00b7 ${formatFullDateLong(shifted.observedDate)}`];
+        }
+        const isPersonOrPet = entry.category === "person" || entry.category === "pet";
+        if (isPersonOrPet) {
+          const leapTag = metrics.isLeapDayBaby && !isLeapYear(metrics.nextDate.getFullYear())
+            ? " \u00b7 Observed Feb 28"
+            : "";
+          const catLabel = entry.category === "person" ? "Birthday" : "Pet";
+          const turnText = metrics.turningAge !== null
+            ? (metrics.daysUntil === 0 ? ` \u00b7 turned ${metrics.turningAge}` : ` \u00b7 turning ${metrics.turningAge}`)
+            : "";
+          const dogText = metrics.dogYearsText ? ` \u00b7 ${metrics.dogYearsText}` : "";
+          const exactText = metrics.totalDaysAlive !== null
+            ? `${metrics.exactAgeBreakdown} \u00b7 ${metrics.totalDaysAlive.toLocaleString("en-AU")} days`
+            : "";
+          const detailLine = exactText
+            ? exactText + leapTag
+            : metrics.birthDate
+              ? metrics.currentAgeText + leapTag
+              : entry.notes || formatFullDate(metrics.nextDate);
+          return [catLabel + turnText + dogText, detailLine];
+        }
+        if (isPublicHolidayEntry(entry)) {
+          return [`Public holiday \u00b7 ${formatFullDate(shifted ? shifted.observedDate : metrics.nextDate)}`];
+        }
+        return [formatFullDate(metrics.nextDate)];
+      }
+
       function normalizeEntry(raw, idx) {
         if (!raw || typeof raw !== "object") return null;
         const name = String(raw.name || raw.title || raw.label || "").trim();
@@ -2825,17 +2932,38 @@
         });
       }
 
-      function getEnrichedEntries() {
-        const today = new Date();
-        return getVisibleEntries().map((entry) => ({
+      function getEnrichedEntries(refDate) {
+        const today = refDate || new Date();
+        const base = getVisibleEntries().map((entry) => ({
           entry,
           metrics: computeEntryMetrics(entry, today)
         }));
+        return expandEnrichedEntries(base, today);
+      }
+
+      // Native Android bridge (no-op in a normal browser): hand the widget
+      // the next ~40 upcoming rows, soonest first, split holiday rows
+      // included under their own names/dates.
+      function syncAndroidWidget(sortedSoonest) {
+        try {
+          if (window.DaycountAndroid && typeof window.DaycountAndroid.updateWidget === "function") {
+            const rows = sortedSoonest.slice(0, 40).map((x) => ({
+              name: x.entry.name,
+              dateIso: toIsoDate(x.metrics.displayDate),
+              sub: getEntryRowSubLines(x).filter(Boolean).join(" \u00b7 ")
+            }));
+            const json = JSON.stringify(rows);
+            if (syncAndroidWidget._lastJson === json) return; // unchanged; don't churn the widget
+            window.DaycountAndroid.updateWidget(json);
+            syncAndroidWidget._lastJson = json;
+          }
+        } catch (e) { /* bridge unavailable; web app carries on */ }
       }
 
       function renderDirectory() {
         const enriched = getEnrichedEntries();
         const sortedSoonest = [...enriched].sort((a, b) => a.metrics.sortDaysUntil - b.metrics.sortDaysUntil);
+        syncAndroidWidget(sortedSoonest);
 
         const heroEl = document.getElementById("heroCard");
         const nextUp = sortedSoonest[0];
@@ -2854,14 +2982,16 @@
           const shifted = nextUp.metrics.shiftedHoliday;
           const observed = shifted ? shifted.observedDate : null;
           const observedWeekday = observed ? observed.toLocaleDateString("en-AU", { weekday: "long" }) : "";
-          const sentence = shifted
-            ? (nextUp.metrics.shiftedPhase === "observedToday"
-              ? `${escapeHtml(nextUp.entry.name)} was ${weekday} ${formatDayMonthLong(nd)}; today, ${observedWeekday} ${formatShortDate(observed)}, is the public holiday.`
-              : nextUp.metrics.shiftedPhase === "between"
-              ? `${escapeHtml(nextUp.entry.name)} was ${weekday} ${formatDayMonthLong(nd)}; the public holiday is ${observedWeekday} ${formatShortDate(observed)} ${observed.getFullYear()}.`
-              : nextUp.metrics.shiftedPhase === "actualToday"
-              ? `${escapeHtml(nextUp.entry.name)} is today, ${weekday} ${formatDayMonthLong(nd)}; the public holiday is ${observedWeekday} ${formatShortDate(observed)} ${observed.getFullYear()}.`
-              : `${escapeHtml(nextUp.entry.name)} is ${weekday} ${formatDayMonthLong(nd)}; the public holiday is ${observedWeekday} ${formatShortDate(observed)} ${observed.getFullYear()}.`)
+          const baseName = escapeHtml((nextUp.baseEntry || nextUp.entry).name);
+          const actualWeekday = shifted ? shifted.actualDate.toLocaleDateString("en-AU", { weekday: "long" }) : "";
+          const sentence = shifted && nextUp.rowKind === "actual"
+            ? (isToday
+              ? `${baseName} is today, ${weekday} ${formatDayMonthLong(nd)}; the public holiday is ${observedWeekday} ${formatDayMonthLong(observed)} ${observed.getFullYear()}.`
+              : `${baseName} is ${weekday} ${formatDayMonthLong(nd)}; the public holiday is ${observedWeekday} ${formatDayMonthLong(observed)} ${observed.getFullYear()}.`)
+            : shifted && nextUp.rowKind === "publicHoliday"
+            ? (isToday
+              ? `${escapeHtml(nextUp.entry.name)} is today, ${weekday} ${formatDayMonthLong(nd)}.`
+              : `${escapeHtml(nextUp.entry.name)} is ${weekday} ${formatDayMonthLong(nd)} ${nd.getFullYear()}; ${baseName} itself was ${actualWeekday} ${formatDayMonthLong(shifted.actualDate)}.`)
             : isToday
             ? `${escapeHtml(nextUp.entry.name)} is today, ${weekday} ${formatShortDate(nd)}.${nextUp.metrics.turningAge !== null ? ` Turning ${nextUp.metrics.turningAge}.` : ""}`
             : `${escapeHtml(nextUp.entry.name)} falls on ${weekday}, ${formatShortDate(nd)} ${nd.getFullYear()}.${nextUp.metrics.turningAge !== null ? ` Turning ${nextUp.metrics.turningAge}.` : ""}`;
@@ -2890,6 +3020,7 @@
         const leadDays = Number(state.settings.alertLeadDays ?? 7);
         const todayIso = toIsoDate(new Date());
         const activeAlerts = sortedSoonest.filter((x) => {
+          if (x.rowKind === "actual") return false; // one alert per holiday: the public-holiday row
           if (x.metrics.sortDaysUntil > leadDays) return false;
           const dismissKey = `${x.entry.id}_${toIsoDate(x.metrics.nextDate)}`;
           return !state.settings.dismissedAlerts[dismissKey];
@@ -2911,7 +3042,7 @@
                 .map((x) => {
                   const whenText = x.metrics.displayDaysUntil === 0 ? "Today" : `In ${formatDaysLabel(x.metrics.displayDaysUntil)}`;
                   const alertDateText = x.metrics.shiftedHoliday
-                    ? `${formatFullDate(x.metrics.displayDate)} · Public holiday ${formatFullDate(x.metrics.nextDate)}`
+                    ? `Public holiday · ${formatFullDateLong(x.metrics.nextDate)}`
                     : formatFullDate(x.metrics.nextDate);
                   return `
                     <div class="alert-item">
@@ -2939,7 +3070,7 @@
         }
 
         const allBtn = document.querySelector('#categoryTabs [data-cat="all"]');
-        if (allBtn) allBtn.textContent = `All (${enriched.length})`;
+        if (allBtn) allBtn.textContent = `All (${getVisibleEntries().length})`;
 
         const q = state.searchQuery.trim().toLowerCase();
         let filtered = enriched.filter((x) => {
@@ -2964,36 +3095,12 @@
 
         let lastGroup = "";
         listEl.innerHTML = filtered
-          .map(({ entry, metrics }) => {
+          .map((item) => {
+            const { entry, metrics } = item;
             const isPersonOrPet = entry.category === "person" || entry.category === "pet";
             const isBirthdayToday = isPersonOrPet && metrics.daysUntil === 0;
-            const leapTag = metrics.isLeapDayBaby && !isLeapYear(metrics.nextDate.getFullYear())
-              ? " · Observed Feb 28"
-              : "";
-            const catLabel = entry.category === "person" ? "Birthday" : entry.category === "pet" ? "Pet" : "";
-            const turnText = metrics.turningAge !== null
-              ? (metrics.daysUntil === 0 ? ` · turned ${metrics.turningAge}` : ` · turning ${metrics.turningAge}`)
-              : "";
-            const dogText = metrics.dogYearsText ? ` · ${metrics.dogYearsText}` : "";
-            const exactText = isPersonOrPet && metrics.totalDaysAlive !== null
-              ? `${metrics.exactAgeBreakdown} · ${metrics.totalDaysAlive.toLocaleString("en-AU")} days`
-              : "";
-            const shifted = metrics.shiftedHoliday;
             const displayName = entry.name;
-            let subLines;
-            if (isPersonOrPet) {
-              // Full age span only — no born date / short age duplication.
-              const detailLine = exactText
-                ? exactText + leapTag
-                : metrics.birthDate
-                  ? metrics.currentAgeText + leapTag
-                  : entry.notes || formatFullDate(metrics.nextDate);
-              subLines = [catLabel + turnText + dogText, detailLine];
-            } else if (isPublicHolidayEntry(entry)) {
-              subLines = [`Public holiday · ${formatFullDate(shifted ? shifted.observedDate : metrics.nextDate)}`];
-            } else {
-              subLines = [formatFullDate(metrics.nextDate)];
-            }
+            const subLines = getEntryRowSubLines(item);
             let groupHtml = "";
             if (state.sortBy === "soonest") {
               const g = metrics.sortDaysUntil <= 7 ? "This week" : metrics.sortDaysUntil <= 31 ? "This month" : "Later";
@@ -3034,17 +3141,21 @@
         }
 
         const dateMap = {};
+        const pushCalItem = (iso, entry, displayName) => {
+          if (!dateMap[iso]) dateMap[iso] = [];
+          if (!dateMap[iso].some((it) => it.entry === entry && it.displayName === displayName)) {
+            dateMap[iso].push({ entry, displayName });
+          }
+        };
         yearsNeeded.forEach((yr) => {
           visible.forEach((entry) => {
             const occ = resolveOccurrenceForYear(entry, yr);
-            const iso = toIsoDate(occ);
-            if (!dateMap[iso]) dateMap[iso] = [];
-            dateMap[iso].push(entry);
             const shifted = getShiftedHolidayInfo(entry, occ);
             if (shifted) {
-              const actualIso = toIsoDate(shifted.actualDate);
-              if (!dateMap[actualIso]) dateMap[actualIso] = [];
-              if (!dateMap[actualIso].includes(entry)) dateMap[actualIso].push(entry);
+              pushCalItem(toIsoDate(shifted.actualDate), entry, entry.name);
+              pushCalItem(toIsoDate(shifted.observedDate), entry, publicHolidayRowName(entry.name));
+            } else {
+              pushCalItem(toIsoDate(occ), entry, entry.name);
             }
           });
         });
@@ -3076,7 +3187,7 @@
               })
               .join("");
 
-            const cellLabel = formatFullDate(cellDate) + (items.length ? `: ${items.map((it) => it.name).join(", ")}` : "");
+            const cellLabel = formatFullDate(cellDate) + (items.length ? `: ${items.map((it) => it.displayName).join(", ")}` : "");
             cellsHtml += `
               <button type="button" class="cal-cell ${isToday ? "today" : ""} ${items.length ? "has-events" : ""}" data-cal-iso="${iso}" aria-label="${escapeHtml(cellLabel)}">
                 <span>${d}</span>
@@ -3107,7 +3218,7 @@
         const leadDays = Number(state.settings.alertLeadDays ?? 7);
         document.getElementById("alertWindowLabel").textContent = String(leadDays);
         const upcoming = getEnrichedEntries()
-          .filter((x) => x.metrics.sortDaysUntil <= Math.max(leadDays, 30))
+          .filter((x) => x.rowKind !== "actual" && x.metrics.sortDaysUntil <= Math.max(leadDays, 30))
           .sort((a, b) => a.metrics.sortDaysUntil - b.metrics.sortDaysUntil);
 
         const list = document.getElementById("alertsList");
@@ -3120,7 +3231,7 @@
           .map(({ entry, metrics }) => {
             const withinWindow = metrics.sortDaysUntil <= leadDays;
             const alertDateText = metrics.shiftedHoliday
-              ? `${formatFullDate(metrics.displayDate)} · Public holiday ${formatFullDate(metrics.nextDate)}`
+              ? `Public holiday · ${formatFullDateLong(metrics.nextDate)}`
               : formatFullDate(metrics.nextDate);
             return `
               <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);gap:10px;">
@@ -3628,15 +3739,17 @@
               const m = computeEntryMetrics(e, d);
               const occ = resolveOccurrenceForYear(e, yr);
               const shifted = getShiftedHolidayInfo(e, occ);
+              const isActualDay = shifted && toIsoDate(shifted.actualDate) === iso;
+              const displayName = shifted && !isActualDay ? publicHolidayRowName(e.name) : e.name;
               const sub = shifted
-                ? (toIsoDate(shifted.actualDate) === iso
-                  ? `Public holiday · ${formatFullDate(shifted.observedDate)}`
-                  : `Actual day · ${formatFullDate(shifted.actualDate)}`)
+                ? (isActualDay
+                  ? `Public holiday · ${formatFullDateLong(shifted.observedDate)}`
+                  : `${e.name} · ${formatFullDateLong(shifted.actualDate)}`)
                 : m.turningAge !== null ? `Turns ${m.turningAge}` : e.notes || e.category;
               return `
                 <div style="display:flex;align-items:center;justify-content:space-between;padding:10px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;">
                   <div>
-                    <div style="font-weight:700;font-size:14px;">${escapeHtml(e.name)}</div>
+                    <div style="font-weight:700;font-size:14px;">${escapeHtml(displayName)}</div>
                     <div style="font-size:12px;color:var(--text-muted);">${escapeHtml(sub)}</div>
                   </div>
                   <button type="button" class="btn-xs" data-day-edit-id="${escapeHtml(e.id)}">Edit</button>
@@ -3796,6 +3909,14 @@
       }
 
       function downloadFile(filename, content, mime) {
+        // Native Android app: WebView cannot do blob downloads, so hand the
+        // file to the bridge to save into Downloads instead.
+        try {
+          if (window.DaycountAndroid && typeof window.DaycountAndroid.saveFile === "function") {
+            window.DaycountAndroid.saveFile(filename, content, mime);
+            return;
+          }
+        } catch (e) { /* fall through to the browser download below */ }
         const blob = new Blob([content], { type: mime });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
