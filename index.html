@@ -2374,15 +2374,11 @@
         });
       }
 
-      // Noticeable month tag for the directory date column: "JAN", or
-      // "JAN '27" when the date isn't in the current year (so next
-      // month across New Year still reads clearly).
+      // Noticeable month tag for the directory date column: "JAN"
+      // (month only, no year — Matt's preference).
       const MONTH_TAGS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
       function formatMonthTag(d) {
-        const tag = MONTH_TAGS[d.getMonth()];
-        return d.getFullYear() === new Date().getFullYear()
-          ? tag
-          : `${tag} '${String(d.getFullYear()).slice(-2)}`;
+        return MONTH_TAGS[d.getMonth()];
       }
 
       function addMonthsClamped(date, months) {
