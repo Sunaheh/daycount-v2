@@ -22,13 +22,13 @@
       --border: #E5E5E5;
       --text: #171717;
       --text-muted: #737373;
-      --accent: #262626;
-      --accent-soft: rgba(38, 38, 38, 0.08);
-      --accent-border: rgba(38, 38, 38, 0.35);
+      --accent: #0891b2;
+      --accent-soft: rgba(8, 145, 178, 0.12);
+      --accent-border: rgba(8, 145, 178, 0.35);
       --on-accent: #FFFFFF;
-      --dot-people: #525252;
-      --dot-pets: #A3A3A3;
-      --dot-special: #262626;
+      --dot-people: #0891b2;
+      --dot-pets: #f59e0b;
+      --dot-special: #8b5cf6;
       --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
       --radius: 16px;
     }
@@ -41,9 +41,9 @@
       --border: #2E2E2E;
       --text: #F5F5F5;
       --text-muted: #A3A3A3;
-      --dot-people: #D4D4D4;
-      --dot-pets: #8A8A8A;
-      --dot-special: #F5F5F5;
+      --dot-people: #2AB7CA;
+      --dot-pets: #FBBF24;
+      --dot-special: #A78BFA;
       --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
     }
 
@@ -1300,15 +1300,15 @@
     :root{
       --bg:#FAFAFA; --surface:#FFFFFF; --surface-subtle:#F5F5F5; --surface-pill:#EDEDED;
       --border:#E5E5E5; --text:#171717; --text-muted:#737373;
-      --accent:#262626; --accent-soft:rgba(38,38,38,.08); --accent-border:rgba(38,38,38,.35);
+      --accent:#0891b2; --accent-soft:rgba(8,145,178,.12); --accent-border:rgba(8,145,178,.35);
       --on-accent:#FFFFFF;
-      --dot-people:#525252; --dot-pets:#A3A3A3; --dot-special:#262626;
+      --dot-people:#0891b2; --dot-pets:#f59e0b; --dot-special:#8b5cf6;
       --shadow:none; --radius:4px;
     }
     html.dark{
       --bg:#000000; --surface:#1C1C1C; --surface-subtle:#171717; --surface-pill:#262626;
       --border:#2E2E2E; --text:#F5F5F5; --text-muted:#A3A3A3;
-      --dot-people:#D4D4D4; --dot-pets:#8A8A8A; --dot-special:#F5F5F5;
+      --dot-people:#2AB7CA; --dot-pets:#FBBF24; --dot-special:#A78BFA;
       --shadow:none;
     }
     body{font-variant-numeric:tabular-nums;padding-bottom:84px}
@@ -2107,12 +2107,13 @@
         entries: [],
         settings: {
           theme: "light",
-          accent: "neutral",
+          accent: "#0891b2",
           boringPaletteApplied: false,
+          accentRestoredV2: false,
           alertLeadDays: 7,
           showVicHolidays: true,
           showVicTerms: true,
-          widgetTransparent: false,
+          widgetTransparent: true,
           notificationsEnabled: false,
           dismissedAlerts: {}
         },
@@ -2904,6 +2905,14 @@
           state.settings.widgetTransparent = true;
           state.settings.boringPaletteApplied = true;
         }
+        // One-time migration v2 (28 Dec 2026): Matt likes the accent
+        // colours — only the rest (backgrounds/surfaces/text) was meant
+        // to go boring black/grey. Restore the teal accent once,
+        // regardless of boringPaletteApplied; swatch re-picks stick after.
+        if (!state.settings.accentRestoredV2) {
+          state.settings.accent = "#0891b2";
+          state.settings.accentRestoredV2 = true;
+        }
         const todayIso = toIsoDate(new Date());
         Object.keys(state.settings.dismissedAlerts).forEach((key) => {
           const occurrenceIso = key.slice(-10);
@@ -2967,7 +2976,7 @@
         // "neutral" is the boring grey accent: near-white on black in
         // dark mode, near-black on white in light mode. Any other stored
         // value is a plain hex colour Matt picked from the swatches.
-        const storedAccent = state.settings.accent || "neutral";
+        const storedAccent = state.settings.accent || "#0891b2";
         const hex = storedAccent === "neutral" ? (isDark ? "#E5E5E5" : "#262626") : storedAccent;
         document.documentElement.style.setProperty("--accent", hex);
 
