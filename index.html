@@ -1364,9 +1364,10 @@
     .group-heading{font-size:15px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin:30px 0 2px}
     .entry-card{display:flex;align-items:baseline;gap:14px;background:none;border:none;border-top:1px solid var(--border);border-radius:0;box-shadow:none;padding:13px 0;cursor:pointer}
     .entry-card.is-birthday-today{border-top:1px solid var(--accent);box-shadow:none}
-    .entry-datecol{width:52px;flex:none}
+    .entry-datecol{width:58px;flex:none}
     .entry-datecol b{display:block;font-size:22px;font-weight:800;line-height:1;letter-spacing:-.5px}
-    .entry-datecol span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);font-weight:700}
+    .entry-datecol span{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);font-weight:700;margin-top:2px}
+    .entry-datecol .entry-month{font-size:11.5px;letter-spacing:.06em;color:var(--accent);font-weight:800;white-space:nowrap}
     .entry-body{flex:1;min-width:0}
     .entry-title{font-size:16.5px;font-weight:700}
     .entry-sub{font-size:12.5px;color:var(--text-muted);margin-top:1px}
@@ -2373,6 +2374,17 @@
         });
       }
 
+      // Noticeable month tag for the directory date column: "JAN", or
+      // "JAN '27" when the date isn't in the current year (so next
+      // month across New Year still reads clearly).
+      const MONTH_TAGS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+      function formatMonthTag(d) {
+        const tag = MONTH_TAGS[d.getMonth()];
+        return d.getFullYear() === new Date().getFullYear()
+          ? tag
+          : `${tag} '${String(d.getFullYear()).slice(-2)}`;
+      }
+
       function addMonthsClamped(date, months) {
         const targetMonthIndex = date.getMonth() + months;
         const year = date.getFullYear() + Math.floor(targetMonthIndex / 12);
@@ -3216,6 +3228,7 @@
                 <div class="entry-datecol">
                   <b>${metrics.displayDate.getDate()}</b>
                   <span>${metrics.displayDate.toLocaleDateString("en-AU", { weekday: "short" })}</span>
+                  <span class="entry-month">${formatMonthTag(metrics.displayDate)}</span>
                 </div>
                 <div class="entry-body">
                   <div class="entry-title">${escapeHtml(displayName)}</div>
