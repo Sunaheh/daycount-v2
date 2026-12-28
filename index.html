@@ -3011,12 +3011,12 @@
       }
 
       // Native Android bridge (no-op in a normal browser): hand the widget
-      // the next ~40 upcoming rows, soonest first, split holiday rows
+      // every upcoming row (cap 500), soonest first, split holiday rows
       // included under their own names/dates.
       function syncAndroidWidget(sortedSoonest) {
         try {
           if (window.DaycountAndroid && typeof window.DaycountAndroid.updateWidget === "function") {
-            const rows = sortedSoonest.slice(0, 40).map((x) => ({
+            const rows = sortedSoonest.slice(0, 500).map((x) => ({
               name: x.entry.name,
               dateIso: toIsoDate(x.metrics.displayDate),
               sub: getEntryRowSubLines(x).filter(Boolean).join(" \u00b7 ")
