@@ -6,7 +6,7 @@
   <title>Daycount 2.0</title>
   <meta name="description" content="Birthdays, pets, special dates, VIC public holidays and school terms — with countdowns, a calendar and age checks." />
   <link rel="manifest" href="manifest.webmanifest" />
-  <meta name="theme-color" id="themeColorMeta" content="#faf7f0" />
+  <meta name="theme-color" id="themeColorMeta" content="#FBFBFC" />
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -15,13 +15,13 @@
   <meta name="apple-mobile-web-app-title" content="Daycount" />
   <style>
     :root {
-      --bg: #f3f5f7;
-      --surface: #ffffff;
-      --surface-subtle: #f8fafc;
-      --surface-pill: #eef2f5;
-      --border: #e2e8f0;
-      --text: #0f172a;
-      --text-muted: #64748b;
+      --bg: #FBFBFC;
+      --surface: #FFFFFF;
+      --surface-subtle: #F2F4F7;
+      --surface-pill: #EEF1F4;
+      --border: #D9DEE6;
+      --text: #14181D;
+      --text-muted: #6B7280;
       --accent: #0891b2;
       --accent-soft: rgba(8, 145, 178, 0.12);
       --accent-border: rgba(8, 145, 178, 0.35);
@@ -33,13 +33,13 @@
     }
 
     html.dark {
-      --bg: #000000;
-      --surface: #111315;
-      --surface-subtle: #181b1e;
-      --surface-pill: #1e2226;
-      --border: #262b30;
-      --text: #f8fafc;
-      --text-muted: #94a3b8;
+      --bg: #141A23;
+      --surface: #1D242F;
+      --surface-subtle: #161C26;
+      --surface-pill: #232C38;
+      --border: #364152;
+      --text: #F2F4F7;
+      --text-muted: #9AA3AF;
       --shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
     }
 
@@ -1294,15 +1294,15 @@
 
     /* ===== Daycount 2.0 redesign (mock v3) ===== */
     :root{
-      --bg:#faf7f0; --surface:#faf7f0; --surface-subtle:#f3eee3; --surface-pill:transparent;
-      --border:rgba(128,110,80,.30); --text:#211d18; --text-muted:rgba(33,29,24,.62);
+      --bg:#FBFBFC; --surface:#FFFFFF; --surface-subtle:#F2F4F7; --surface-pill:transparent;
+      --border:rgba(130,140,155,.35); --text:#14181D; --text-muted:#6B7280;
       --accent:#e8590c; --accent-soft:rgba(232,89,12,.10); --accent-border:rgba(232,89,12,.4);
       --dot-people:#e8590c; --dot-pets:#e8590c; --dot-special:#e8590c;
       --shadow:none; --radius:4px;
     }
     html.dark{
-      --bg:#17140f; --surface:#17140f; --surface-subtle:#211c15; --surface-pill:transparent;
-      --border:rgba(190,165,125,.28); --text:#f2ead9; --text-muted:rgba(242,234,217,.62);
+      --bg:#141A23; --surface:#1D242F; --surface-subtle:#161C26; --surface-pill:transparent;
+      --border:rgba(56,68,82,.55); --text:#F2F4F7; --text-muted:#9AA3AF;
       --shadow:none;
     }
     body{font-variant-numeric:tabular-nums;padding-bottom:84px}
@@ -1426,12 +1426,15 @@
     .fab-add{position:fixed;right:20px;bottom:76px;width:52px;height:52px;border-radius:4px;background:var(--accent);color:#fff;border:none;box-shadow:none;cursor:pointer;z-index:41}
     .fab-add svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2.4}
     /* modals & forms */
-    .modal-backdrop{background:rgba(23,20,15,.55)}
+    .modal-backdrop{background:rgba(10,14,20,.55)}
     .modal{background:var(--bg);border:1px solid var(--border);border-radius:4px;box-shadow:none;color:var(--text)}
     .modal-title{font-size:22px;font-weight:800;letter-spacing:-.5px}
     .btn-primary{background:var(--accent);color:#fff;border:none;border-radius:4px;padding:12px 18px;font-weight:800;cursor:pointer;box-shadow:none}
     .btn-secondary,.btn-danger{background:none;border:1px solid var(--border);border-radius:4px;padding:12px 18px;color:var(--text);font-weight:700;cursor:pointer;box-shadow:none}
     .btn-danger{color:#c92a2a;border-color:rgba(201,42,42,.4)}
+    .seg-row{display:flex;gap:8px}
+    .seg-btn{flex:1}
+    .seg-btn.active{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
     .swatch{border-radius:4px}
     .toast{background:var(--text);color:var(--bg);border-radius:4px;box-shadow:none}
     @media (prefers-reduced-motion: reduce){
@@ -1913,6 +1916,18 @@
         <button type="button" class="btn-secondary hidden" id="btnInstallAppSettings">Install app</button>
       </div>
 
+      <div class="form-group" style="border-top:1px solid var(--border);padding-top:12px;">
+        <label class="label">Widget background</label>
+        <div class="seg-row" role="group" aria-label="Widget background">
+          <button type="button" class="btn-secondary seg-btn" id="widgetBgPanelBtn" aria-pressed="true">Panel</button>
+          <button type="button" class="btn-secondary seg-btn" id="widgetBgTransparentBtn" aria-pressed="false">Transparent</button>
+        </div>
+        <p style="margin:8px 0 0;font-size:12px;color:var(--text-muted);">
+          Applies to the home-screen widget in the Android app. Panel is the grey
+          background; Transparent lets your wallpaper show through.
+        </p>
+      </div>
+
       <div class="form-group">
         <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;">
           <input type="checkbox" id="showVicHolidaysCheck" checked />
@@ -2089,6 +2104,7 @@
           alertLeadDays: 7,
           showVicHolidays: true,
           showVicTerms: true,
+          widgetTransparent: false,
           notificationsEnabled: false,
           dismissedAlerts: {}
         },
@@ -2736,8 +2752,10 @@
         };
         let nthValue = clampInt(raw.nth, -1, 4, 1);
         if (nthValue === 0) nthValue = 1;
-        const observed = raw.observedWeekend === true || raw.observedWeekend === "additional" || raw.observedWeekend === "boxing"
-          ? raw.observedWeekend : false;
+        const observedRaw = typeof raw.observedWeekend === "string"
+          ? raw.observedWeekend.trim().toLowerCase() : raw.observedWeekend;
+        const observed = observedRaw === true || observedRaw === "true" ? true
+          : (observedRaw === "additional" || observedRaw === "boxing") ? observedRaw : false;
 
         return {
           id: String(raw.id || `entry_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`),
@@ -2753,7 +2771,7 @@
           weekday: clampInt(raw.weekday, 0, 6, 1),
           offset: clampInt(raw.offset, -70, 70, 0),
           observedWeekend: observed,
-          customised: Boolean(raw.customised),
+          customised: raw.customised === true || String(raw.customised).toLowerCase() === "true",
           hasBirthYear: raw.hasBirthYear !== undefined ? Boolean(raw.hasBirthYear) : (Boolean(parsed) && category !== "special"),
           notes: String(raw.notes || raw.subtitle || "")
         };
@@ -2791,41 +2809,67 @@
         return ensureUniqueIds(arr.map((item, i) => normalizeEntry(item, i)).filter(Boolean));
       }
 
+      // Self-healing for canonical VIC holidays/terms. Entries can lose
+      // their rule fields (old CSV exports had no termKey/observedWeekend
+      // columns, so terms and shifted holidays came back as fixed 1 Jan),
+      // and merge imports can leave a broken same-name duplicate beside the
+      // canonical entry. Match by canonical id OR exact name, restore the
+      // canonical rule fields, and collapse duplicates to ONE row.
+      // A customised entry keeps its user fields (still one row, canonical
+      // id so visibility toggles and overrides apply). Personal entries are
+      // never touched: name matching only applies to special-category rows.
+      function canonicalEntryFields(canon) {
+        return {
+          id: canon.id,
+          name: canon.name,
+          category: "special",
+          petType: "other",
+          ruleType: canon.ruleType,
+          termKey: canon.termKey || "",
+          date: "",
+          month: canon.month ?? 1,
+          day: canon.day ?? 1,
+          nth: canon.nth ?? 1,
+          weekday: canon.weekday ?? 1,
+          offset: canon.offset ?? 0,
+          observedWeekend: canon.observedWeekend ?? false,
+          customised: false,
+          hasBirthYear: false,
+          notes: canon.notes || ""
+        };
+      }
+
       function syncCanonicalVicPublicHolidaysAndTerms(entriesList, addMissing = false) {
-        const byId = new Map();
-        entriesList.forEach((e) => {
-          if (e.id) byId.set(e.id, e);
-        });
-
-        VIC_HOLIDAYS.forEach((h) => {
-          if (byId.has(h.id)) {
-            const idx = entriesList.findIndex((x) => x.id === h.id);
-            if (idx !== -1 && !entriesList[idx].customised) {
-              entriesList[idx] = { ...entriesList[idx], ...h, hasBirthYear: false };
-            }
-          } else if (addMissing) {
-            const existingByName = entriesList.some((x) => x.name.toLowerCase() === h.name.toLowerCase());
-            if (!existingByName) {
-              entriesList.push({ ...h, hasBirthYear: false });
-            }
+        let result = [...entriesList];
+        const canonical = [...VIC_HOLIDAYS, ...VIC_SCHOOL_TERMS];
+        canonical.forEach((canon) => {
+          const canonName = canon.name.toLowerCase();
+          const matchIdx = [];
+          result.forEach((e, i) => {
+            const byId = e.id === canon.id;
+            const byName = e.category === "special" &&
+              String(e.name || "").trim().toLowerCase() === canonName;
+            if (byId || byName) matchIdx.push(i);
+          });
+          if (matchIdx.length === 0) {
+            if (addMissing) result.push(canonicalEntryFields(canon));
+            return;
           }
-        });
-
-        VIC_SCHOOL_TERMS.forEach((t) => {
-          if (byId.has(t.id)) {
-            const idx = entriesList.findIndex((x) => x.id === t.id);
-            if (idx !== -1 && !entriesList[idx].customised) {
-              entriesList[idx] = { ...entriesList[idx], ...t, hasBirthYear: false };
-            }
-          } else if (addMissing) {
-            const existingByName = entriesList.some((x) => x.name.toLowerCase() === t.name.toLowerCase());
-            if (!existingByName) {
-              entriesList.push({ ...t, hasBirthYear: false });
-            }
+          const matches = matchIdx.map((i) => result[i]);
+          const customised = matches.filter((e) => e.customised);
+          let keeper;
+          if (customised.length > 0) {
+            const chosen = customised.find((e) => e.id === canon.id) || customised[0];
+            keeper = { ...chosen, id: canon.id };
+          } else {
+            keeper = canonicalEntryFields(canon);
           }
+          const firstIdx = matchIdx[0];
+          const drop = new Set(matchIdx);
+          result = result.filter((_, i) => !drop.has(i));
+          result.splice(firstIdx, 0, keeper);
         });
-
-        return entriesList;
+        return result;
       }
 
       function loadState() {
@@ -2913,7 +2957,7 @@
         document.documentElement.style.setProperty("--accent-border", `rgba(${r}, ${g}, ${b}, 0.35)`);
 
         const themeMeta = document.getElementById("themeColorMeta");
-        if (themeMeta) themeMeta.setAttribute("content", isDark ? "#17140f" : "#faf7f0");
+        if (themeMeta) themeMeta.setAttribute("content", isDark ? "#141A23" : "#FBFBFC");
 
         document.querySelectorAll("#accentSwatches .swatch").forEach((sw) => {
           sw.classList.toggle("active", sw.dataset.color.toLowerCase() === hex.toLowerCase());
@@ -2960,10 +3004,37 @@
         } catch (e) { /* bridge unavailable; web app carries on */ }
       }
 
+      // Native Android bridge (no-op in a normal browser): widget panel vs
+      // transparent background. Native side only refreshes on change, so
+      // calling this on every render is cheap and keeps app + widget in
+      // step after load, toggle, or a settings import.
+      function syncWidgetTransparent() {
+        try {
+          if (window.DaycountAndroid && typeof window.DaycountAndroid.setWidgetTransparent === "function") {
+            window.DaycountAndroid.setWidgetTransparent(state.settings.widgetTransparent === true);
+          }
+        } catch (e) { /* bridge unavailable; web app carries on */ }
+      }
+
+      function updateWidgetBgUi() {
+        const transparent = state.settings.widgetTransparent === true;
+        const panelBtn = document.getElementById("widgetBgPanelBtn");
+        const transparentBtn = document.getElementById("widgetBgTransparentBtn");
+        if (panelBtn) {
+          panelBtn.classList.toggle("active", !transparent);
+          panelBtn.setAttribute("aria-pressed", String(!transparent));
+        }
+        if (transparentBtn) {
+          transparentBtn.classList.toggle("active", transparent);
+          transparentBtn.setAttribute("aria-pressed", String(transparent));
+        }
+      }
+
       function renderDirectory() {
         const enriched = getEnrichedEntries();
         const sortedSoonest = [...enriched].sort((a, b) => a.metrics.sortDaysUntil - b.metrics.sortDaysUntil);
         syncAndroidWidget(sortedSoonest);
+        syncWidgetTransparent();
 
         const heroEl = document.getElementById("heroCard");
         const nextUp = sortedSoonest[0];
@@ -3852,9 +3923,12 @@
           category: col(["category", "type"]), petType: col(["pettype"]),
           ruleType: col(["ruletype"]), month: col(["month"]), day: col(["day"]),
           nth: col(["nth"]), weekday: col(["weekday"]), offset: col(["offset"]),
-          hasBirthYear: col(["hasbirthyear"]), notes: col(["notes", "subtitle"]), id: col(["id"])
+          hasBirthYear: col(["hasbirthyear"]), notes: col(["notes", "subtitle"]), id: col(["id"]),
+          termKey: col(["termkey"]), observedWeekend: col(["observedweekend"]),
+          customised: col(["customised", "customized"])
         } : { name: 0, date: 1, category: 2, petType: -1, ruleType: -1, month: -1, day: -1,
-              nth: -1, weekday: -1, offset: -1, hasBirthYear: -1, notes: -1, id: -1 };
+              nth: -1, weekday: -1, offset: -1, hasBirthYear: -1, notes: -1, id: -1,
+              termKey: -1, observedWeekend: -1, customised: -1 };
         const get = (row, i) => i >= 0 && row[i] !== undefined ? String(row[i]).trim() : "";
         const results = [];
         rows.slice(hasHeader ? 1 : 0).forEach((row, i) => {
@@ -3876,6 +3950,9 @@
             nth: get(row, idx.nth) ? Number(get(row, idx.nth)) : undefined,
             weekday: get(row, idx.weekday) ? Number(get(row, idx.weekday)) : undefined,
             offset: get(row, idx.offset) ? Number(get(row, idx.offset)) : undefined,
+            termKey: get(row, idx.termKey) || undefined,
+            observedWeekend: get(row, idx.observedWeekend) || undefined,
+            customised: get(row, idx.customised) || undefined,
             hasBirthYear: hasBirthRaw ? hasBirthRaw === "true" : Boolean(dateVal),
             notes: get(row, idx.notes)
           }, i));
@@ -4079,6 +4156,7 @@
         document.getElementById("alertLeadDaysInput").value = String(state.settings.alertLeadDays ?? 7);
         document.getElementById("showVicHolidaysCheck").checked = state.settings.showVicHolidays !== false;
         document.getElementById("showVicTermsCheck").checked = state.settings.showVicTerms !== false;
+        updateWidgetBgUi();
         updateNotificationUi();
         updateInstallUi();
         openModal("settingsModalBackdrop");
@@ -4305,6 +4383,16 @@
         renderAll();
       });
 
+      function setWidgetTransparentSetting(transparent) {
+        state.settings.widgetTransparent = transparent;
+        saveSettings();
+        updateWidgetBgUi();
+        syncWidgetTransparent();
+        showToast(transparent ? "Widget background: Transparent" : "Widget background: Panel");
+      }
+      document.getElementById("widgetBgPanelBtn").addEventListener("click", () => setWidgetTransparentSetting(false));
+      document.getElementById("widgetBgTransparentBtn").addEventListener("click", () => setWidgetTransparentSetting(true));
+
       document.getElementById("showVicHolidaysCheck").addEventListener("change", (e) => {
         state.settings.showVicHolidays = e.target.checked;
         saveSettings();
@@ -4313,6 +4401,7 @@
       });
 
       document.getElementById("btnRestoreVicHolidays").addEventListener("click", () => {
+        state.entries = syncCanonicalVicPublicHolidaysAndTerms(state.entries, false);
         const existingIds = new Set(state.entries.map((x) => x.id));
         const existingNames = new Set(state.entries.map((x) => x.name.toLowerCase()));
         let added = 0;
@@ -4335,6 +4424,7 @@
       });
 
       document.getElementById("btnRestoreVicTerms").addEventListener("click", () => {
+        state.entries = syncCanonicalVicPublicHolidaysAndTerms(state.entries, false);
         const existingIds = new Set(state.entries.map((x) => x.id));
         const existingNames = new Set(state.entries.map((x) => x.name.toLowerCase()));
         let added = 0;
@@ -4375,11 +4465,13 @@
       });
 
       document.getElementById("btnExportCsv").addEventListener("click", () => {
-        const rows = [["Name", "Date", "Category", "PetType", "RuleType", "Month", "Day", "Nth", "Weekday", "Offset", "HasBirthYear", "Notes", "Id"]];
+        const rows = [["Name", "Date", "Category", "PetType", "RuleType", "Month", "Day", "Nth", "Weekday", "Offset", "HasBirthYear", "Notes", "Id", "TermKey", "ObservedWeekend", "Customised"]];
         state.entries.forEach((e) => {
           rows.push([e.name, e.date || "", e.category, e.petType || "", e.ruleType,
             e.month ?? "", e.day ?? "", e.nth ?? "", e.weekday ?? "", e.offset ?? "",
-            e.hasBirthYear ? "true" : "false", e.notes || "", e.id]);
+            e.hasBirthYear ? "true" : "false", e.notes || "", e.id,
+            e.termKey || "", String(e.observedWeekend ?? false),
+            e.customised ? "true" : "false"]);
         });
         const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
         downloadFile(`daycount-${toIsoDate(new Date())}.csv`, csv, "text/csv");
@@ -4444,6 +4536,10 @@
           });
           ensureUniqueIds(state.entries);
         }
+        // Heal canonical VIC entries + collapse duplicates the import may
+        // have introduced (e.g. old CSVs without termKey/observedWeekend).
+        state.entries = ensureUniqueIds(
+          syncCanonicalVicPublicHolidaysAndTerms(state.entries, false));
         saveEntries();
         renderAll();
         if (state.activeTab === "calendar") renderCalendar();
