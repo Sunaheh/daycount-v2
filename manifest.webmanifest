@@ -1,5 +1,5 @@
 {
-  "background_color": "#FBFBFC",
+  "background_color": "#FAFAFA",
   "categories": [
     "utilities",
     "productivity"
@@ -32,5 +32,5 @@
   "scope": "./",
   "short_name": "Daycount",
   "start_url": "./?source=pwa",
-  "theme_color": "#141A23"
+  "theme_color": "#000000"
 }
